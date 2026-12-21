@@ -115,3 +115,10 @@ dialog textarea { min-height:9rem }
   body { padding-left:env(safe-area-inset-left); padding-right:env(safe-area-inset-right) }
   #notice:not(:empty) { bottom:calc(1rem + env(safe-area-inset-bottom)) }
 }
+footer { flex-wrap:wrap }
+#install-entry { order:-1; flex:0 0 100%; text-align:center }
+.install-link { color:var(--mint); font-size:.9rem }
+#telegram-note { margin:0 auto .6rem; max-width:32ch }
+#install-help ol { padding-left:1.4rem }
+#install-help li { margin-bottom:.6rem }
+#install-help li::marker { color:var(--mint) }

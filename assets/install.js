@@ -3,33 +3,58 @@
   const status = document.querySelector('#offline-status');
   const help = document.querySelector('#install-help');
   const button = document.querySelector('#install-app');
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const say = text => { if (status) status.textContent = text; };
-  if (help) {
-    if (standalone) help.hidden = true;
-    const apple = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  if (button) {
+    const mode = matchMedia('(display-mode: standalone)');
+    const ua = navigator.userAgent;
+    const apple = /iPad|iPhone|iPod/.test(ua) ||
       (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    const android = /Android/.test(navigator.userAgent);
+    const android = /Android/i.test(ua);
+    const telegram = /Telegram|\bTgWebView/i.test(ua) ||
+      /(?:^|[?#&])tgWebApp(?:Platform|Version|Data)=/.test(location.search + location.hash);
+    const entry = document.querySelector('#install-entry');
+    const link = document.querySelector('#about .install-link');
+    const note = document.querySelector('#telegram-note');
+    note.hidden = !telegram;
+    note.querySelector('span').textContent = apple ? 'Safari' : android ? 'Chrome' : 'Safari или Chrome';
     document.querySelector('#apple').hidden = android;
     document.querySelector('#android').hidden = apple;
-    if (apple) document.querySelector('#apple').open = true;
-    if (android) document.querySelector('#android').open = true;
-  }
-  if (!window.isSecureContext || !('serviceWorker' in navigator) || root.protocol === 'file:') {
-    say('Чтобы включить работу без сети, открой сайт по защищённой ссылке в Safari или Chrome.');
-    if (help) help.hidden = true;
-    return;
-  }
-  if (button && !standalone) {
+    let pending, installed = false;
+    function sync() {
+      entry.hidden = link.hidden = installed || mode.matches || !!navigator.standalone;
+      if (entry.hidden && help.open) help.close();
+    }
+    sync();
+    mode.addEventListener?.('change', sync);
+    window.addEventListener('pageshow', sync);
+    window.addEventListener('appinstalled', () => {
+      installed = true;
+      pending = null;
+      sync();
+    });
     window.addEventListener('beforeinstallprompt', event => {
       event.preventDefault();
-      button.hidden = false;
-      button.onclick = async () => {
-        button.hidden = true;
-        await event.prompt();
-      };
+      pending = event;
     });
-    window.addEventListener('appinstalled', () => { help.hidden = true; });
+    link.onclick = () => help.showModal();
+    button.onclick = async () => {
+      if (!pending || telegram) return help.showModal();
+      const request = pending;
+      pending = null;
+      button.disabled = true;
+      try {
+        await request.prompt();
+      } catch {
+        if (!entry.hidden) help.showModal();
+      } finally {
+        button.disabled = false;
+      }
+    };
+  }
+  const say = text => { if (status) status.textContent = text; };
+  if (!window.isSecureContext || !('serviceWorker' in navigator) || root.protocol === 'file:') {
+    say('Чтобы включить работу без сети, открой сайт по защищённой ссылке в Safari или Chrome.');
+
+    return;
   }
   navigator.serviceWorker.register(new URL('sw.js',root), {updateViaCache:'none'})
     .then(() => navigator.serviceWorker.ready)
